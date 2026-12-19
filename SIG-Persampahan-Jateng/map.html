@@ -1,0 +1,195 @@
+<!doctype html><html lang="id"><head><title>Peta Celah Daur Ulang</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+/* Layout: kiri pilihan peta, tengah peta, kanan detail wilayah; di ponsel ditumpuk */
+:root{--bg:#f7f8fa;--panel:#ffffff;--fg:#1c2430;--mut:#5d6877;--line:#d9dee6;--accent:#2a78d6;--orange:#eb6834;--aqua:#1baf7a;--nodata:#d9d9d9;--border:#000000;--sea:#eef2f7;--hl:#111111}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12161c;--panel:#1a2029;--fg:#e8ecf2;--mut:#9aa6b6;--line:#2b3441;--accent:#5b9cf0;--nodata:#3a4350;--sea:#161c25;--hl:#ffffff;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12161c;--panel:#1a2029;--fg:#e8ecf2;--mut:#9aa6b6;--line:#2b3441;--accent:#5b9cf0;--nodata:#3a4350;--sea:#161c25;--hl:#ffffff;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px;line-height:1.45;padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font-family:"Space Grotesk",Inter,system-ui,sans-serif;font-size:1.5rem;line-height:1.15;margin:0 0 4px;text-wrap:balance}
+.sub{color:var(--mut);margin:0 0 14px;max-width:70ch}
+.app{display:grid;grid-template-columns:240px minmax(0,1fr) 290px;gap:14px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px}
+.card h2{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:0 0 8px;font-weight:600}
+.grp{margin-bottom:12px}
+.opt{display:flex;gap:8px;align-items:flex-start;padding:6px 6px;border-radius:4px;cursor:pointer}
+.opt:hover{background:var(--bg)}
+.opt input{margin-top:3px}
+.opt small{display:block;color:var(--mut);font-size:.76rem}
+select{width:100%;padding:6px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:4px;font:inherit}
+.mapwrap{position:relative;background:var(--sea);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+svg{display:block;width:100%;height:auto}
+.kab{stroke:var(--border);stroke-width:.9;vector-effect:non-scaling-stroke;cursor:pointer}
+.kab:hover,.kab.sel{stroke:var(--hl);stroke-width:2.4}
+.lbl{font-size:9.5px;fill:var(--fg);paint-order:stroke;stroke:var(--panel);stroke-width:2.5px;pointer-events:none;text-anchor:middle}
+.tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:5px 8px;font-size:.8rem;box-shadow:0 2px 8px rgba(0,0,0,.18);display:none;max-width:220px;z-index:3}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 10px;border-top:1px solid var(--line);background:var(--panel);font-size:.78rem}
+.legend span{display:inline-flex;gap:6px;align-items:center}
+.sw{width:14px;height:14px;border:1px solid var(--border);display:inline-block}
+.ttl{padding:8px 10px;border-bottom:1px solid var(--line);background:var(--panel);font-weight:600}
+.ttl small{display:block;font-weight:400;color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:.82rem;font-variant-numeric:tabular-nums}
+td{padding:3px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td:last-child{text-align:right;font-weight:600}
+.pill{display:inline-block;padding:2px 8px;border-radius:10px;font-size:.76rem;color:#111}
+.rank{max-height:260px;overflow:auto;margin-top:6px}
+.rank div{display:flex;justify-content:space-between;gap:8px;padding:3px 4px;border-bottom:1px solid var(--line);cursor:pointer;font-size:.82rem}
+.rank div:hover{background:var(--bg)}
+.note{color:var(--mut);font-size:.76rem;margin-top:10px}
+.err{padding:20px;color:var(--orange)}
+@media(max-width:1000px){.app{grid-template-columns:1fr}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@600&display=swap">
+
+</head><body><h1 style="font-size:1.2rem">Peta Celah Peluang Daur Ulang</h1>
+<p class="sub">Pilih peta di kiri, klik kabupaten/kota untuk melihat rinciannya. Garis batas dibuat hitam. Data: SIPSN 2024, 30 dari 35 kabupaten/kota.</p>
+
+<div class="app">
+  <aside class="card" id="ctl">
+    <div class="grp">
+      <h2>Pilih peta</h2>
+      <div id="mapopts"></div>
+    </div>
+    <div class="grp" id="gsel" hidden>
+      <h2>Jenis sampah (hotspot)</h2>
+      <select id="jenis">
+        <option value="plastik">Plastik</option>
+        <option value="kertas">Kertas</option>
+        <option value="kayu">Kayu</option>
+        <option value="kain">Kain</option>
+        <option value="organik">Organik</option>
+      </select>
+    </div>
+    <div class="grp">
+      <h2>Lapisan titik</h2>
+      <label class="opt"><input type="checkbox" id="ptps"><span>TPS3R<small id="ntps"></small></span></label>
+      <label class="opt"><input type="checkbox" id="pbsu"><span>Bank sampah (BSU)<small id="nbsu"></small></span></label>
+      <label class="opt"><input type="checkbox" id="plbl" checked><span>Nama wilayah</span></label>
+    </div>
+  </aside>
+
+  <main>
+    <div class="mapwrap">
+      <div class="ttl" id="mtitle"></div>
+      <div id="stage"></div>
+      <div class="legend" id="legend"></div>
+      <div class="tip" id="tip"></div>
+    </div>
+  </main>
+
+  <aside class="card">
+    <h2 id="dhead">Detail wilayah</h2>
+    <div id="detail"><p style="color:var(--mut);margin:0">Klik wilayah di peta atau di daftar urutan.</p></div>
+    <h2 style="margin-top:14px">Urutan</h2>
+    <div class="rank" id="rank"></div>
+    <p class="note">Titik TPS3R yang punya koordinat: 395 dari 463 unit.</p>
+  </aside>
+</div>
+
+<script src="assets/mapdata.js"></script>
+<script>
+const QCOL={'Peluang':'#eb6834','Mapan':'#2a78d6','Pasar kecil':'#cfd8e3','Jenuh':'#1baf7a','Tidak ada data':'#d9d9d9'};
+const QKET={'Peluang':'potensi tinggi, kapasitas rendah','Mapan':'potensi tinggi, kapasitas tinggi','Pasar kecil':'potensi rendah, kapasitas rendah','Jenuh':'potensi rendah, kapasitas tinggi','Tidak ada data':''};
+const BLUE=['#dbe9fb','#a9c9f2','#6ea4e6','#2a78d6','#14458a'];
+const ORG=['#fde6d9','#f9bd9c','#f28f62','#eb6834','#a8390f'];
+const HOT={'Hotspot (99%)':'#a50f15','Hotspot (95%)':'#de2d26','Hotspot (90%)':'#fc8d59','Tidak signifikan':'#f4f4f4','Coldspot (90%)':'#91bfdb','Coldspot (95%)':'#4575b4','Coldspot (99%)':'#313695','Tidak ada data':'#d9d9d9'};
+const MAPS=[
+ {id:'kuad',n:'Kuadran peluang',d:'Potensi tinggi/rendah × kapasitas tinggi/rendah',type:'cat'},
+ {id:'timb',n:'Timbulan sampah',d:'ton per hari',type:'num',f:p=>p.timbulan,u:' ton/hari',pal:BLUE,dec:0},
+ {id:'rasio',n:'Rasio kapasitas',d:'kapasitas TPS3R + BSU dibanding timbulan',type:'num',f:p=>p.rasio_gabungan,u:' %',pal:BLUE,dec:2},
+ {id:'celah',n:'Indikator celah',d:'0 sampai 1, makin besar makin besar peluang',type:'num',f:p=>p.celah,u:'',pal:ORG,dec:2},
+ {id:'hot',n:'Hotspot Getis-Ord Gi*',d:'pengelompokan nilai tinggi/rendah',type:'hot'}
+];
+let D,cur=MAPS[0],sel=null,jenis='plastik';
+const NS='http://www.w3.org/2000/svg';
+const $=id=>document.getElementById(id);
+const short=k=>(k||'').split(':')[0];
+const fmt=(v,d)=>v==null?'-':Number(v).toLocaleString('id-ID',{minimumFractionDigits:d,maximumFractionDigits:d});
+
+function init(){
+  // proyeksi sederhana: x = lon*cos(lat tengah), y = -lat
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;const k=Math.cos(7*Math.PI/180);
+  const pr=c=>[c[0]*k,-c[1]];
+  D.wil.forEach(f=>{const polys=f.t==='Polygon'?[f.c]:f.c;polys.forEach(P=>P.forEach(r=>r.forEach(c=>{const q=pr(c);x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1])})))});
+  const W=1000,pad=14,sc=(W-2*pad)/(x1-x0),H=(y1-y0)*sc+2*pad;
+  const P=c=>{const q=pr(c);return [(q[0]-x0)*sc+pad,(q[1]-y0)*sc+pad]};
+  const svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox',`0 0 ${W} ${H.toFixed(0)}`);
+  const gk=document.createElementNS(NS,'g'),gp=document.createElementNS(NS,'g'),gl=document.createElementNS(NS,'g');
+  svg.append(gk,gp,gl);$('stage').append(svg);
+  D.wil.forEach((f,i)=>{
+    const rings=f.t==='Polygon'?[f.c]:f.c;
+    const dd=rings.map(poly=>poly.map(r=>'M'+r.map(c=>P(c).map(v=>v.toFixed(1)).join(',')).join('L')+'Z').join('')).join('');
+    const p=document.createElementNS(NS,'path');p.setAttribute('d',dd);p.setAttribute('class','kab');p.setAttribute('fill-rule','evenodd');
+    p.onmouseenter=e=>tip(e,f);p.onmousemove=e=>tip(e,f);p.onmouseleave=()=>$('tip').style.display='none';
+    p.onclick=()=>pick(f);f.el=p;gk.append(p);
+    // pusat label: rata-rata titik ring terbesar
+    const big=rings.map(r=>r[0]).sort((a,b)=>b.length-a.length)[0];
+    let sx=0,sy=0;big.forEach(c=>{const q=P(c);sx+=q[0];sy+=q[1]});f.cx=sx/big.length;f.cy=sy/big.length;
+    const t=document.createElementNS(NS,'text');t.setAttribute('class','lbl');t.setAttribute('x',f.cx);t.setAttribute('y',f.cy);
+    t.textContent=f.p.nama.replace('Kota ','K. ');f.lb=t;gl.append(t);
+  });
+  const mk=(arr,col,r)=>{const g=document.createElementNS(NS,'g');g.style.display='none';arr.forEach(a=>{const q=P(a);const c=document.createElementNS(NS,'circle');c.setAttribute('cx',q[0].toFixed(1));c.setAttribute('cy',q[1].toFixed(1));c.setAttribute('r',r);c.setAttribute('fill',col);c.setAttribute('stroke','#fff');c.setAttribute('stroke-width',.6);const t=document.createElementNS(NS,'title');t.textContent=(a[2]||'')+' ('+(a[3]||'')+')';c.append(t);g.append(c)});gp.append(g);return g};
+  D.gtps=mk(D.tps,'#eb6834',4.2);D.gbsu=mk(D.bsu,'#2a78d6',2.4);D.gl=gl;
+  $('ntps').textContent=D.tps.length+' titik';$('nbsu').textContent=D.bsu.length+' titik';
+  $('ptps').onchange=e=>D.gtps.style.display=e.target.checked?'':'none';
+  $('pbsu').onchange=e=>D.gbsu.style.display=e.target.checked?'':'none';
+  $('plbl').onchange=e=>D.gl.style.display=e.target.checked?'':'none';
+  $('jenis').onchange=e=>{jenis=e.target.value;draw()};
+  const mo=$('mapopts');
+  MAPS.forEach((m,i)=>{const l=document.createElement('label');l.className='opt';l.innerHTML=`<input type="radio" name="mp" ${i?'':'checked'}><span>${m.n}<small>${m.d}</small></span>`;l.querySelector('input').onchange=()=>{cur=m;draw()};mo.append(l)});
+  draw();
+}
+
+function valOf(f){return cur.f(f.p)}
+function colorOf(f){
+  const p=f.p;
+  if(p.lengkap===0||p.kuadran==='Tidak ada data')return null;
+  if(cur.type==='cat')return QCOL[short(p.kuadran)]||null;
+  if(cur.type==='hot')return HOT[p['hot_'+jenis]]||null;
+  const v=valOf(f);if(v==null)return null;
+  const b=cur.bins;let i=0;while(i<b.length&&v>b[i])i++;return cur.pal[Math.min(i,cur.pal.length-1)];
+}
+function draw(){
+  const L=$('legend');L.innerHTML='';
+  $('gsel').hidden=cur.type!=='hot';
+  if(cur.type==='num'){
+    const v=D.wil.map(valOf).filter(x=>x!=null).sort((a,b)=>a-b);
+    cur.bins=[1,2,3,4].map(q=>v[Math.floor(q*v.length/5)-1]);
+    const e=[v[0],...cur.bins,v[v.length-1]];
+    cur.pal.forEach((c,i)=>{L.insertAdjacentHTML('beforeend',`<span><i class="sw" style="background:${c}"></i>${fmt(e[i],cur.dec)} – ${fmt(e[i+1],cur.dec)}${cur.u}</span>`)});
+  }else if(cur.type==='cat'){
+    Object.keys(QCOL).forEach(k=>L.insertAdjacentHTML('beforeend',`<span><i class="sw" style="background:${QCOL[k]}"></i>${k}</span>`));
+  }else{
+    Object.keys(HOT).forEach(k=>L.insertAdjacentHTML('beforeend',`<span><i class="sw" style="background:${HOT[k]}"></i>${k}</span>`));
+  }
+  if(cur.type!=='hot'&&cur.type!=='cat')L.insertAdjacentHTML('beforeend',`<span><i class="sw" style="background:var(--nodata)"></i>Tidak ada data</span>`);
+  $('mtitle').innerHTML=cur.n+(cur.type==='hot'?' ('+jenis+')':'')+`<small>${cur.d}</small>`;
+  D.wil.forEach(f=>{f.el.setAttribute('fill',colorOf(f)||getComputedStyle(document.documentElement).getPropertyValue('--nodata'))});
+  rank();
+}
+function rank(){
+  const R=$('rank');R.innerHTML='';
+  let rows=D.wil.filter(f=>f.p.lengkap!==0&&f.p.kuadran!=='Tidak ada data');
+  if(cur.type==='num'){rows.sort((a,b)=>valOf(b)-valOf(a));rows.forEach(f=>add(f,fmt(valOf(f),cur.dec)+cur.u))}
+  else if(cur.type==='cat'){const o=Object.keys(QCOL);rows.sort((a,b)=>o.indexOf(short(a.p.kuadran))-o.indexOf(short(b.p.kuadran))||b.p.celah-a.p.celah);rows.forEach(f=>add(f,short(f.p.kuadran)))}
+  else{const k='gi_'+jenis,h='hot_'+jenis;rows=rows.filter(f=>f.p[k]!=null).sort((a,b)=>b.p[k]-a.p[k]);rows.forEach(f=>add(f,fmt(f.p[k],2)+' · '+f.p[h].replace('Tidak signifikan','n.s.')))}
+  function add(f,t){const d=document.createElement('div');d.innerHTML=`<span>${f.p.nama}</span><b style="font-weight:600">${t}</b>`;d.onclick=()=>pick(f);R.append(d)}
+}
+function tip(e,f){const t=$('tip'),r=$('stage').getBoundingClientRect();t.style.display='block';t.innerHTML=`<b>${f.p.nama}</b><br>${short(f.p.kuadran)==='Tidak ada data'?'Tidak ada data':short(f.p.kuadran)}`;
+  const w=t.offsetWidth;let x=e.clientX-r.left+12;if(x+w>r.width)x=e.clientX-r.left-w-12;t.style.left=x+'px';t.style.top=(e.clientY-r.top+$('mtitle').offsetHeight+12)+'px'}
+function pick(f){
+  if(sel)sel.el.classList.remove('sel');sel=f;f.el.classList.add('sel');f.el.parentNode.append(f.el);
+  const p=f.p,q=short(p.kuadran);
+  $('dhead').textContent=p.nama;
+  if(p.lengkap===0||q==='Tidak ada data'){$('detail').innerHTML='<p style="margin:0;color:var(--mut)">Wilayah ini tidak punya data lengkap di SIPSN 2024, jadi tidak dianalisis.</p>';return}
+  const row=(a,b)=>`<tr><td>${a}</td><td>${b}</td></tr>`;
+  $('detail').innerHTML=`<span class="pill" style="background:${QCOL[q]}">${q}</span><p style="margin:6px 0 8px;color:var(--mut)">${QKET[q]}</p><table>`+
+   row('Timbulan',fmt(p.timbulan,0)+' ton/hari')+row('TPS3R',p.tps3r_jumlah+' unit')+row('Bank sampah',fmt(p.bsu_jumlah,0)+' unit')+
+   row('Kapasitas kelola',fmt(p.kapasitas_ton_thn,0)+' ton/thn')+row('Rasio kapasitas',fmt(p.rasio_gabungan,2)+' %')+
+   row('Peringkat potensi',fmt(p.r_potensi,2))+row('Peringkat kapasitas',fmt(p.r_kapasitas,2))+row('Celah',fmt(p.celah,2))+
+   `</table><p class="note">Hotspot celah: ${p.hot_celah}<br>Hotspot ${jenis}: ${p['hot_'+jenis]}</p>`;
+}
+D=window.MAPDATA;init();
+</script>
+</body></html>
